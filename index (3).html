@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lagarto de huesos con recompensas 🦴🍎</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #050505, #1a1a1a 80%);
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="juego"></canvas>
+
+<script>
+const canvas = document.getElementById("juego");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+// 🧭 Mouse
+let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+window.addEventListener("mousemove", e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+// 🦎 Lagarto esquelético
+const huesos = [];
+let separacion = 20;
+for (let i = 0; i < 15; i++) {
+  huesos.push({ x: canvas.width / 2, y: canvas.height / 2 });
+}
+
+// 🍎 Manzana (recompensa)
+let manzana = {
+  x: Math.random() * canvas.width,
+  y: Math.random() * canvas.height,
+  size: 12
+};
+
+// 🎵 Reproducir un pequeño sonido (si el navegador lo permite)
+function sonidoComer() {
+  try {
+    const ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctxAudio.createOscillator();
+    const g = ctxAudio.createGain();
+    o.connect(g);
+    g.connect(ctxAudio.destination);
+    o.type = "sine";
+    o.frequency.value = 400;
+    o.start();
+    o.stop(ctxAudio.currentTime + 0.15);
+  } catch(e) {}
+}
+
+// 🍎 Nueva posición de la manzana
+function nuevaManzana() {
+  manzana.x = Math.random() * (canvas.width - 40) + 20;
+  manzana.y = Math.random() * (canvas.height - 40) + 20;
+}
+
+// 🖼️ Dibujar lagarto
+function dibujarLagarto() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Movimiento de la cabeza hacia el mouse
+  const cabeza = huesos[0];
+  cabeza.x += (mouse.x - cabeza.x) * 0.1;
+  cabeza.y += (mouse.y - cabeza.y) * 0.1;
+
+  // Movimiento del cuerpo
+  for (let i = 1; i < huesos.length; i++) {
+    const prev = huesos[i - 1];
+    const actual = huesos[i];
+    const dx = prev.x - actual.x;
+    const dy = prev.y - actual.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const ang = Math.atan2(dy, dx);
+    actual.x = prev.x - Math.cos(ang) * separacion;
+    actual.y = prev.y - Math.sin(ang) * separacion;
+  }
+
+  // 🍎 Dibujar manzana
+  ctx.beginPath();
+  ctx.arc(manzana.x, manzana.y, manzana.size, 0, Math.PI * 2);
+  ctx.fillStyle = "#ff2b2b";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(manzana.x, manzana.y - manzana.size);
+  ctx.lineTo(manzana.x, manzana.y - manzana.size - 8);
+  ctx.strokeStyle = "#2ecc71";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Comprobar colisión con la cabeza
+  const dx = huesos[0].x - manzana.x;
+  const dy = huesos[0].y - manzana.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < manzana.size + 14) {
+    sonidoComer();
+    nuevaManzana();
+    // Añadir nuevo hueso (alargar lagarto)
+    const ultimo = huesos[huesos.length - 1];
+    huesos.push({ x: ultimo.x, y: ultimo.y });
+  }
+
+  // Cola
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#bfbfbf";
+  ctx.beginPath();
+  ctx.moveTo(huesos[0].x, huesos[0].y);
+  for (let i = 1; i < huesos.length; i++) {
+    ctx.lineTo(huesos[i].x, huesos[i].y);
+  }
+  ctx.stroke();
+
+  // Cráneo
+  ctx.beginPath();
+  ctx.arc(huesos[0].x, huesos[0].y, 14, 0, Math.PI * 2);
+  ctx.fillStyle = "#e0e0e0";
+  ctx.fill();
+
+  // Ojos
+  ctx.beginPath();
+  ctx.arc(huesos[0].x + 5, huesos[0].y - 4, 2, 0, Math.PI * 2);
+  ctx.arc(huesos[0].x + 5, huesos[0].y + 4, 2, 0, Math.PI * 2);
+  ctx.fillStyle = "#ff0033";
+  ctx.fill();
+
+  // Patas simples
+  const cabezaAngulo = Math.atan2(mouse.y - huesos[0].y, mouse.x - huesos[0].x);
+  const pataDist = 15;
+  for (let i = -1; i <= 1; i += 2) {
+    const px = huesos[2].x + Math.cos(cabezaAngulo + i * 1.5) * pataDist;
+    const py = huesos[2].y + Math.sin(cabezaAngulo + i * 1.5) * pataDist;
+    ctx.beginPath();
+    ctx.moveTo(huesos[2].x, huesos[2].y);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = "#bfbfbf";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Mostrar puntaje
+  ctx.fillStyle = "#00ffcc";
+  ctx.font = "20px monospace";
+  ctx.fillText("Huesos: " + huesos.length, 20, 30);
+
+  requestAnimationFrame(dibujarLagarto);
+}
+
+dibujarLagarto();
+</script>
+</body>
+</html>
